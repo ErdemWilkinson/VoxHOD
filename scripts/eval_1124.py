@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -14,11 +15,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from threshold_sweep import THRESHOLDS, heatmaps, metrics, peak_lists, per_tile_counts  # noqa: E402
 
-WIN = Path("/mnt/c/Users/erdem/OneDrive/Masaüstü/AI EĞİTİM/voxocr")
-DATA = Path("/mnt/d/datasets/voxhod")
-CACHE = Path("/mnt/d/vox_1124")
+WIN = Path(os.environ.get("VOX_REPO", Path(__file__).resolve().parent.parent))
+DATA = Path(os.environ.get("VOX_DATA", "/mnt/d/datasets/voxhod"))
+CACHE = Path(os.environ.get("VOX_CACHE", "/mnt/d/vox_1124"))
 CACHE.mkdir(parents=True, exist_ok=True)
-OUT = WIN / "artifacts_night_1124"
+OUT = Path(os.environ.get("VOX_OUT", WIN / "artifacts_night_1124"))
 
 MODELS = [
     ("PUB_NANO (74K,100%)", "PUB_NANO", WIN / "artifacts_nano/voxhod_int8.tflite"),

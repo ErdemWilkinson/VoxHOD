@@ -18,8 +18,11 @@ text. Text and people are kept in separate models so that each stays small.
 **Status:** measured on the HERIDAL test set and, as external checks, on one
 WiSARD clip and on 4,000 empty NOMAD tiles from another camera. Speed, memory
 and the output on real tiles are checked on an ESP32-P4 board. Not yet run in
-flight. Published: v3 (197 KB) and nano (75 KB) on
-[Hugging Face](https://huggingface.co/inviolus/VoxHOD). Everything in VoxHOD is built and
+flight. Published: v3 (197 KB) and nano (75 KB), plus three newer heat-only files
+(nano v2 HSD and Soup, 75 KB; v4 HSD, 191 KB; see
+[Heat-only](#heat-only--balanced-loss--self-distillation--model-soup-2026-11-23--24)),
+on [Hugging Face](https://huggingface.co/inviolus/VoxHOD). The newer files are not yet
+measured on the ESP32-P4. Everything in VoxHOD is built and
 trained from scratch. A larger sibling built on Google's EfficientNet-B0 is a separate
 project: [VoxScout](https://github.com/ErdemWilkinson/VoxScout). See
 [Results](#results), [Version history](#version-history) and
@@ -38,6 +41,8 @@ project: [VoxScout](https://github.com/ErdemWilkinson/VoxScout). See
     upsampling, all of which quantize cleanly and exist in TFLite Micro.
 - **Detections:** local maxima of the heatmap (3×3 max-pool) above a
   threshold.
+- **Heat-only files** (`voxhod_nano_v2_*`, `voxhod_v4_hsd_*`, `voxhod_nano_hs*`) have a
+  `40×40×1` output: the heatmap only, with no `log(width)` and `log(height)` channels.
 
 ## Data and training
 
@@ -444,6 +449,22 @@ Removing the unused `log_w, log_h` box-size channels (`VOX_HEAT_ONLY=1`) lets th
 | **`FN_SOUP`** (nano v2, Model Soup) | **74.7 KB** | **100%** | **84.7%** / 17.3% / 0.43 / 83.3% | 0.259 (24.7% / 0.97) | 81.2% (79.5%) | 63.2% (20.5%) |
 | **`FV_HSD`** (full v4, self-distill) | **191.0 KB** | **100%** | 79.6% / **29.9%** / **0.20** / 79.1% | 0.228 (27.3% / 0.96) | **82.0%** (**81.2%**) | 63.7% (21.3%) |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/voxhod-heat-only-dark.svg">
+  <img alt="False alarms at 80% recall, recall at 0.3 false alarms per tile and WiSARD recall at 0.5 false alarms per tile for the published nano and v3 and the three new heat-only files" src="docs/voxhod-heat-only-light.svg">
+</picture>
+
+- **The 75 KB files now match or beat the 192 KB v3 on false alarms:** `FN_HSD` raises 0.225
+  false alarms per tile at 80% recall, against 0.496 for the published nano (−55%) and 0.267
+  for v3.
+- **Recall at 0.3 false alarms per tile:** 80.9% (`FN_HSD`) and 81.2% (`FN_SOUP`) against
+  74.7% for the published nano and 80.6% for v3. `FV_HSD` (191 KB) is highest at 82.0%.
+- **Out of distribution:** on WiSARD the new files find 63.2–63.7% at 0.5 false alarms per
+  tile, against 58.0% (nano) and 59.2% (v3).
+- **Not shown:** an interval. None is reported for the full-data rows, so differences of a
+  point or two are not established. Nothing has been measured on the ESP32-P4 for these
+  files, and their `40×40×1` output has no box-size channels.
+
 Original `v3` and `nano` (`[1,40,40,3]` with box size channels) remain untouched; the new `40×40×1` centre-only models are published alongside them on GitHub Releases and Hugging Face. (Also tested: fixed-pixel 3-frame median on WiSARD cut FA by 35–49% but lost ~18 points of recall because the camera moves between frames; temporal filtering needs spatial matching/tracking instead.)
 
 n/m: not measured. v1 picked its weights by validation loss, but validation
@@ -462,7 +483,7 @@ adds drone footage by Ferhat Tatık (v2: HERIDAL 85.2% / 19.4%, WiSARD 70.5% /
 </picture>
 
 Rule for every step: **the microcontroller models do not grow** beyond 197 KB (v3)
-and 75 KB (nano). Larger models built on someone else's backbone go to a separate project
+and 75 KB (nano); the heat-only files are 191 KB and 74.7 KB. Larger models built on someone else's backbone go to a separate project
 ([VoxScout](https://github.com/ErdemWilkinson/VoxScout)), not into VoxHOD. A step ships only if it passes its gate.
 
 Every gate is checked at matched operating points (threshold chosen on validation, see
@@ -483,7 +504,7 @@ From 2026-11-11 on, for new experiments only (results before that keep their ver
 | Step | Why | Gate to ship | Status |
 |---|---|---|---|
 | Fewer false alarms without losing people | 89% of false alarms are on empty tiles; on unseen terrain (NOMAD) v3 raises 1.3 per empty tile | Test recall not lower (95% interval above −1.5 points), WiSARD recall not lower, fewer false alarms on HERIDAL and NOMAD | **tried 2026-11-08/09, not passed:** hard negatives, a 1.5× weight on missed people and plain extra training all lowered recall. **2026-11-12:** distillation from an ImageNet EfficientNet-B0 teacher gave no gain over 8 runs, but the teacher itself has 6-9× fewer false alarms and is published separately as [VoxScout](https://github.com/ErdemWilkinson/VoxScout). Next: pretraining nano itself on more aerial data, and a two-stage setup (nano ranks tiles, VoxScout checks the top few) |
-| More varied aerial data with clear licences (SARD, full WiSARD; water sets need a clear licence) | Recall falls by about 20 points on WiSARD; false alarms quadruple on NOMAD | WiSARD recall above 61.3% without losing HERIDAL recall | **SARD tried 2026-11-13, gate not met:** NOMAD false alarms halve at matched recall, but the validation-budget threshold costs HERIDAL recall. The validation false alarms are small white rocks on karst grass; adding 1,920 hard negatives from the training photos (2026-11-16) did not fix them, gate not met again. **2026-11-17:** 672 empty drone tiles of similar terrain from Serbia (CC BY 4.0) halve those false alarms and pass both primaries, but HERIDAL recall at the budget threshold and WiSARD top-2 still fail their guards. **Nano is frozen** (stop rule); the published nano stays as it is |
+| More varied aerial data with clear licences (SARD, full WiSARD; water sets need a clear licence) | Recall falls by about 20 points on WiSARD; false alarms quadruple on NOMAD | WiSARD recall above 61.3% without losing HERIDAL recall | **SARD tried 2026-11-13, gate not met:** NOMAD false alarms halve at matched recall, but the validation-budget threshold costs HERIDAL recall. The validation false alarms are small white rocks on karst grass; adding 1,920 hard negatives from the training photos (2026-11-16) did not fix them, gate not met again. **2026-11-17:** 672 empty drone tiles of similar terrain from Serbia (CC BY 4.0) halve those false alarms and pass both primaries, but HERIDAL recall at the budget threshold and WiSARD top-2 still fail their guards. **Nano is frozen** (stop rule) for this recipe; the published nano stays as it is. **2026-11-23/24:** a different recipe (heat-only output, balanced loss, self-distillation, Model Soup) gave three new files, see [Heat-only](#heat-only--balanced-loss--self-distillation--model-soup-2026-11-23--24) |
 | Better recall on small people | 77% on 8-16 px people against 90% on larger ones | ≥ 85% on 8-16 px, same file size | planned |
 | A larger validation split | 317 validation people cannot place models at the same operating point: matched there, their test recall spreads from 77% to 87% | Thresholds chosen on validation land within ±1 point of the target recall on test | **done 2026-11-10, gate not met:** held-out locations, 739 people; spread down to 5.4 points (76–81.5%), ±3 points. Next: retrain v3 and nano on the new split so published files can be compared on it |
 | Empty frames of new terrain in training | NOMAD false alarms are 4× HERIDAL's | Same as the first row | **tried 2026-11-10:** halves held-out NOMAD false alarms at the same HERIDAL recall (same camera and flights), no change on WiSARD; at the val-matched point HERIDAL false alarms rose. Next: empty frames from other cameras |
@@ -520,6 +541,8 @@ interpreter at threshold 0.2 ([benchmarks/esp32-p4-check](benchmarks/esp32-p4-ch
 - ESP-NN's accelerated kernels are active on the P4. The first check firmware
   crashed inside one of them (`esp_nn_conv_s8_1x1`); copying the model to a
   16-byte aligned buffer and aligning the arena fixed it.
+
+The heat-only files from 2026-11-23/24 (`40×40×1` output) have not been run on the board yet.
 
 What the timing does and does not show:
 

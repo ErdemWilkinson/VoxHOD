@@ -58,15 +58,30 @@ def main() -> None:
                            ("nano · 75 KB", 15.6, "15.6%"), ("pruned 0.5, run 1", 22.2, "22.2%"), ("run 2", 23.7, "23.7%"),
                            ("run 3", 21.5, "21.5%"), ("scratch 0.5, run 1", 22.4, "22.4%"), ("run 2", 22.0, "22.0%"),
                            ("run 3", 23.9, "23.9%")]}])
+    # Heat-only files trained on 100% of HERIDAL (scripts/eval_1124.py, 2026-11-24; NOMAD = all 4,000 tiles).
+    hbar_panels(DOCS / "voxhod-heat-only", "Heat-only files against the published ones (int8, HERIDAL test and WiSARD)",
+                "Matched operating points. Fewer false alarms is better in the first panel, higher recall in the other two. nano and v3 are the published files.",
+                [{"title": "False alarms per tile at 80% recall", "max": 0.6, "slot": 1,
+                  "rows": [("nano · 74 KB", 0.496, "0.496"), ("v3 · 192 KB", 0.267, "0.267"),
+                           ("FN_HSD · 75 KB", 0.225, "0.225"), ("FN_SOUP · 75 KB", 0.259, "0.259"),
+                           ("FV_HSD · 191 KB", 0.228, "0.228")]},
+                 {"title": "HERIDAL recall at 0.3 false alarms per tile", "max": 100, "slot": 0,
+                  "rows": [("nano · 74 KB", 74.7, "74.7%"), ("v3 · 192 KB", 80.6, "80.6%"),
+                           ("FN_HSD · 75 KB", 80.9, "80.9%"), ("FN_SOUP · 75 KB", 81.2, "81.2%"),
+                           ("FV_HSD · 191 KB", 82.0, "82.0%")]},
+                 {"title": "WiSARD recall at 0.5 false alarms per tile", "max": 100, "slot": 2,
+                  "rows": [("nano · 74 KB", 58.0, "58.0%"), ("v3 · 192 KB", 59.2, "59.2%"),
+                           ("FN_HSD · 75 KB", 63.3, "63.3%"), ("FN_SOUP · 75 KB", 63.2, "63.2%"),
+                           ("FV_HSD · 191 KB", 63.7, "63.7%")]}])
     roadmap(DOCS / "roadmap-voxhod", "VoxHOD roadmap",
-            "Rule: the device model never grows; larger models are only teachers. A step ships only if it passes its gate.",
+            "Rule: the device models do not grow (nano 75 KB, full 197 KB). A step ships only if it passes its gate.",
             ["Next", "This week", "Later"],
-            [("VoxHOD", [[("Retrain v3 and nano on the held-out split", "New validation (2026-11-10, 739 people from unseen locations) halves the spread to 5 points; published files must be retrained to be compared on it", True),
-                          ("Fewer false alarms, same recall", "Tried 2026-11-08/09: hard negatives, 1.5x weight, extra training, pruning and a QAT nano all slid along the same trade-off. Next: a larger teacher", False)],
-                         [("Empty frames from other cameras", "2026-11-10: empty NOMAD frames halve NOMAD false alarms at the same recall, but only for that camera; WiSARD unchanged", False),
-                          ("Find small people more often", "Gate: ≥ 85% of 8-16 px people, same file size", False)],
-                         [("More varied aerial data (full WiSARD, SeaDronesSee)", "Gate: WiSARD recall > 61.3% without losing HERIDAL", False),
-                          ("Measure on an ESP32-S3", "P4 checked 2026-11-09: same recall as the PC on 163 tiles", False)]])])
+            [("VoxHOD", [[("Measure the heat-only files on the ESP32-P4", "Same people found on the board as on the PC, as for v3 and nano. So far only the original two files were measured there", True),
+                          ("VoxScout second stage: cost on the P4", "C8 met its gate with caveats on 2026-11-17; VoxScout int8 speed and RAM on the P4 are not measured", False)],
+                         [("Find small people more often", "Gate: ≥ 85% of 8-16 px people, same file size. The new files find 79-81%", False),
+                          ("Put an interval on the full-data files", "Rule: at least 3 runs per recipe and a hierarchical 95% interval. No interval is reported for FN_HSD, FN_SOUP and FV_HSD yet", False)],
+                         [("More varied aerial data on the new recipe", "SARD, hard negatives and Serbian empty tiles were tried on the old nano (2026-11-13 to 17), gate not met; not yet tried with heat-only + self-distillation", False),
+                          ("Measure on an ESP32-S3, then in flight", "P4 checked 2026-11-09 for v3 and nano. No flight test yet", False)]])])
     print("charts written to", DOCS)
 
 

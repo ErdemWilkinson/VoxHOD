@@ -1,5 +1,6 @@
 # Datasets and trained models are large or regenerable; never pushed.
 data/
+artifacts_*/
 artifacts*/*
 !artifacts*/evaluation.json
 !artifacts*/history.json
