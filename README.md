@@ -17,15 +17,17 @@ text. Text and people are kept in separate models so that each stays small.
 
 **Status:** measured on the HERIDAL test set and, as external checks, on one
 WiSARD clip and on 4,000 empty NOMAD tiles from another camera. Speed, memory
-and the output on real tiles are checked on an ESP32-P4 board. Not yet run in
-flight. Published: v3 (197 KB) and nano (75 KB), plus three newer heat-only files
-(nano v2 HSD and Soup, 75 KB; v4 HSD, 191 KB; see
-[Heat-only](#heat-only--balanced-loss--self-distillation--model-soup-2026-11-23--24)),
-on [Hugging Face](https://huggingface.co/inviolus/VoxHOD). The newer files are not yet
-measured on the ESP32-P4. Everything in VoxHOD is built and
-trained from scratch. A larger sibling built on Google's EfficientNet-B0 is a separate
-project: [VoxScout](https://github.com/ErdemWilkinson/VoxScout). See
-[Results](#results), [Version history](#version-history) and
+and the output on real tiles are checked on an **ESP32-P4 (rev v1.3)** board —
+including the newer `40×40×1` heat-only files (`FN_HSD`: **155.1 ms/tile**,
+**211.9 KB** arena; `FV_HSD`: **335.7 ms/tile**, **323.4 KB** arena). Not yet
+run in flight. Published: v3 (197 KB) and nano (75 KB), plus the heat-only
+files (nano v2 HSD and Soup, 75 KB; v4 HSD and Soup, 191 KB; see
+[Heat-only](#heat-only--balanced-loss--self-distillation--model-soup-2026-11-23--24)
+and [v1.0 verification](#v10-esp32-p4-verification-3-seed-check--spatial-tracking-2026-12-01)),
+on [Hugging Face](https://huggingface.co/inviolus/VoxHOD). Everything in VoxHOD
+is built and trained from scratch. A larger sibling built on Google's
+EfficientNet-B0 is a separate project: [VoxScout](https://github.com/ErdemWilkinson/VoxScout).
+See [Results](#results), [Version history](#version-history) and
 [Roadmap](#roadmap).
 
 ## Model
@@ -448,6 +450,7 @@ Removing the unused `log_w, log_h` box-size channels (`VOX_HEAT_ONLY=1`) lets th
 | **`FN_HSD`** (nano v2, self-distill) | **74.7 KB** | **100%** | 81.7% / **20.8%** / **0.33** / 80.8% | **0.225** (**27.4%** / 0.85) | 80.9% (79.9%) | 63.3% (21.9%) |
 | **`FN_SOUP`** (nano v2, Model Soup) | **74.7 KB** | **100%** | **84.7%** / 17.3% / 0.43 / 83.3% | 0.259 (24.7% / 0.97) | 81.2% (79.5%) | 63.2% (20.5%) |
 | **`FV_HSD`** (full v4, self-distill) | **191.0 KB** | **100%** | 79.6% / **29.9%** / **0.20** / 79.1% | 0.228 (27.3% / 0.96) | **82.0%** (**81.2%**) | 63.7% (21.3%) |
+| **`FV_SOUP`** (full v4, Model Soup) | **191.0 KB** | **100%** | 81.2% / 26.8% / 0.23 / 80.8% | **0.195** (**30.4%** / **0.81**) | 81.2% (80.8%) | 61.3% (21.7%) |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/voxhod-heat-only-dark.svg">
@@ -465,7 +468,27 @@ Removing the unused `log_w, log_h` box-size channels (`VOX_HEAT_ONLY=1`) lets th
   point or two are not established. Nothing has been measured on the ESP32-P4 for these
   files, and their `40×40×1` output has no box-size channels.
 
-Original `v3` and `nano` (`[1,40,40,3]` with box size channels) remain untouched; the new `40×40×1` centre-only models are published alongside them on GitHub Releases and Hugging Face. (Also tested: fixed-pixel 3-frame median on WiSARD cut FA by 35–49% but lost ~18 points of recall because the camera moves between frames; temporal filtering needs spatial matching/tracking instead.)
+Original `v3` and `nano` (`[1,40,40,3]` with box size channels) remain untouched; the new `40×40×1` centre-only models are published alongside them on GitHub Releases and Hugging Face.
+
+#### v1.0 ESP32-P4 verification, 3-seed check & spatial tracking (2026-12-01)
+
+1. **Real ESP32-P4 (`rev v1.3`, ESP-IDF 5.3.5 + `esp-tflite-micro` 1.4.2, 16-byte aligned, 200 HERIDAL test tiles):**
+
+| Model, int8 (`40×40×1`) | File size | Arena RAM | ESP32-P4 mean latency | Notes |
+|---|---:|---:|---:|---|
+| **`FN_HSD`** (nano v2, dense `3×3` head) | **74.7 KB** | **211.9 KB** (216,972 B) | **155.08 ms / tile** | PC↔P4 peak match, `mean_diff = 0.04 LSB` |
+| **`FV_HSD`** (full v4, dense `3×3` head) | **191.0 KB** | **323.4 KB** (331,180 B) | **335.70 ms / tile** | PC↔P4 peak match verified |
+| `FN_SEP` (`VOX_SEP_HEAD=1 + ReLU6` ablation) | 68.7 KB | 212.4 KB (217,500 B) | 159.47 ms / tile | `@80% rec` FA `0.240`, WiSARD `64.8%` |
+| `FV_SEP` (`VOX_SEP_HEAD=1 + ReLU6` ablation) | 162.2 KB | 419.2 KB (429,212 B) | 327.02 ms / tile | `@80% rec` FA `0.251`; +96 KB arena vs `FV_HSD` |
+
+   - **Hardware finding:** replacing the final `40×40` dense `3×3` conv (`scripts/train.py`, opt-in `VOX_SEP_HEAD=1`) with depthwise-separable + residual adds 3 separate PSRAM passes and +96 KB arena on `FV_SEP` while ESP32-P4's 128-bit PIE SIMD already runs the original single-pass dense `3×3` head efficiently. The original `FN_HSD` / `FV_HSD` / `FV_SOUP` architecture remains the v1.0 default.
+
+2. **3-seed stability on 100% HERIDAL (`scripts/eval_3seed_1201.py`, seeds 1–3):**
+   - **`FV_HSD` (191.0 KB):** `@80% rec` FA = **`0.204 ± 0.026`** (range `0.176–0.228`, every seed beats `v3` `0.267`; seed 2 reaches `0.176` FA / `32.6%` precision), `@0.3 FA` recall = **`82.4 ± 0.4%`**, WiSARD `@0.5 FA` = **`67.1 ± 3.0%`** (+7.9 pts over `v3`).
+   - **`FN_HSD` (74.7 KB):** `@80% rec` FA = **`0.292 ± 0.060`** (range `0.225–0.343`, −41% vs published `nano` `0.496`), `@0.3 FA` recall = **`79.7 ± 1.0%`**, WiSARD `@0.5 FA` = **`64.1 ± 0.8%`** (+6.1 pts over `nano`).
+
+3. **2D shift-tolerant `2-of-3` spatial tracker on WiSARD (`scripts/wisard_tracker.py`, 0 extra KB):**
+   - Fixed-pixel 3-frame median lost `−16.8` to `−17.9` pts of recall under camera motion. Dilating adjacent frames by `R = 6` heatmap cells (±24 px) before `2-of-3` persistence (`min(H[f], max(dilate(H[f-1]), dilate(H[f+1])))`) cuts recall loss almost 3× (to **`−5.9` pts** on `FN_HSD`, recovering WiSARD `@0.5 FA` from `50.6%` to **`58.5%`** while cutting FA by `−12%`).
 
 n/m: not measured. v1 picked its weights by validation loss, but validation
 tiles are mostly empty and training tiles mostly people, so the lowest loss
