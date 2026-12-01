@@ -59,17 +59,21 @@ if os.environ.get("VOX_THREADS"):
     tf.config.threading.set_inter_op_parallelism_threads(1)
 
 
+def _act():
+    return tf.keras.layers.ReLU(6.0) if os.environ.get("VOX_RELU6") == "1" else tf.keras.layers.ReLU()
+
+
 def conv_bn(x, filters, kernel=3, stride=1):
     x = tf.keras.layers.Conv2D(filters, kernel, stride, padding="same", use_bias=False)(x)
     x = tf.keras.layers.BatchNormalization()(x)
-    return tf.keras.layers.ReLU()(x)
+    return _act()(x)
 
 
 def separable(x, filters, stride=1):
     """Depthwise 3x3 + pointwise 1x1, residual when the shape allows."""
     y = tf.keras.layers.DepthwiseConv2D(3, stride, padding="same", use_bias=False)(x)
     y = tf.keras.layers.BatchNormalization()(y)
-    y = tf.keras.layers.ReLU()(y)
+    y = _act()(y)
     y = conv_bn(y, filters, 1)
     if stride == 1 and x.shape[-1] == filters:
         y = tf.keras.layers.Add()([x, y])
@@ -113,7 +117,7 @@ def build_model() -> tf.keras.Model:
     p = separable(p, w(64))                               # 20
     p = tf.keras.layers.Add()([tf.keras.layers.UpSampling2D()(p), conv_bn(c4, w(64), 1)])
     p = separable(p, w(64))                               # 40
-    p = conv_bn(p, w(64), 3)
+    p = separable(p, w(64)) if os.environ.get("VOX_SEP_HEAD") == "1" else conv_bn(p, w(64), 3)
     heat = tf.keras.layers.Conv2D(1, 1, activation="sigmoid", name="heat",
                                   bias_initializer=tf.keras.initializers.Constant(-2.19))(p)
     if HEAT_ONLY:
