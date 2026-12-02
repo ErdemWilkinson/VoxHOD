@@ -603,6 +603,21 @@ Flash is not the limit (v3 takes 5% of a 4 MB flash). On an ESP32-S3 (240 MHz) t
 is estimated at roughly 1.2 to 2.5 times the P4's (v3 about 0.4 to 0.8 s, nano about 0.2 to
 0.4 s per tile), not measured. In short: on an ESP32-S3 without PSRAM, use nano.
 
+## VoxHOD-Offshore v1.0 (`SeaDronesSee`, CC0 1.0) & Subsea Initial Diagnostics (2026-12-02)
+
+Using the exact same `160×160 → 40×40×1` heat-only architecture, `VoxHOD-Offshore v1.0` was trained on **SeaDronesSee** (`CC0 1.0`, `scripts/prepare_seadronessee.py`: `11,408` train / `4,748` val / `4,512` unseen test tiles; class `0 = swimmer`, boats/jetskis/buoys kept as hard negatives).
+
+| Model (`SeaDronesSee` unseen `test`) | Size | `@80%Rec` FA/tile | `@80%Rec` Prec | `@0.3FA` Recall | Small (`8–16 px`) | `@0.1FA` Recall |
+|---|---:|---:|---:|---:|---:|---:|
+| `FN_BASE` (nano) | `74.7 KB` | `0.185` | `42.2%` | `86.1%` | `97.0%` | `70.6%` |
+| `FN_HSD` (3-teacher distilled) | `74.7 KB` | `0.238` | `36.2%` | `82.8%` | `96.6%` | `66.0%` |
+| `FN_SOUP` (3-branch soup) | `74.7 KB` | `0.225` | `37.4%` | `83.2%` | `96.2%` | `67.0%` |
+| `FV_HSD` (3-teacher distilled) | `191.0 KB` | `0.129` | `51.1%` | `87.8%` | `97.5%` | `76.6%` |
+| **`FV_SOUP` (3-teacher HSD + Soup)** | **`191.0 KB`** | **`0.112`** | **`54.7%`** | **`88.9%`** | **`97.9%`** | **`79.3%`** |
+
+- **Real ESP32-P4 (`rev v1.3`, `360 MHz`) Triple-Stack Benchmark:** Running `VoxHOD-Offshore Nano` (`74.7 KB`, **`155.36 ms/tile`**, `211.9 KB` arena) + `Flâneur 1 km` (`60.2 KB`, **`1.652 ms`**, `12.0 KB` SRAM) + `Voice Hat A C=96` (`177.6 KB`, **`630.46 ms / 4 s`**) in a single firmware fits comfortably (`312.5 KB` Flash, `268.8 KB` total arena).
+- **Subsea (`SeaClear`, CC BY 4.0, `scripts/prepare_seaclear.py`) Initial Note:** Zero-leakage geographic split (`Bistrina + Marseille` → unseen `Lokrum` island) revealed that close-range large underwater debris (`30–60%` of tile) + harbor-to-island color shift mismatch the `8–28 px` point-heatmap matcher (`FN` `@0.3FA 9.7%`). `VoxHOD-Subsea v1.1` will switch to full-frame `160×160` scaling, point-in-box matching, and underwater color/turbidity augmentation.
+
 ## Limitations
 
 - **One training dataset:** HERIDAL is summer, daytime, mostly Mediterranean

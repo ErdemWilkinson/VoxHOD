@@ -12,3 +12,5 @@ __pycache__/
 .venv/
 artifacts_nc*/
 artifacts_v3_dron/
+scripts/run_*.sh
+scripts/overnight_*.sh
