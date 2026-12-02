@@ -181,11 +181,46 @@ def detection_loss(target, output):
     return loss
 
 
+UNDERWATER_AUG = os.environ.get("VOX_UNDERWATER_AUG") == "1"
+
+
 def augment(image, target):
     """Flips and 90-degree turns (a nadir camera has no 'up'), applied to the
     image and the target grid alike; turning swaps width and height. Then
     colour, contrast, haze, blur and sensor noise for weather, light and
-    drone vibration."""
+    drone vibration. With VOX_UNDERWATER_AUG=1, applies physically inspired
+    underwater channel attenuation (red loss), blue-green backscatter veil,
+    and horizontal-only flips for forward/angled ROV cameras."""
+    if UNDERWATER_AUG:
+        img01 = tf.cast(image, tf.float32) / 255.0
+        if tf.random.uniform([]) < 0.5:
+            img01, target = tf.image.flip_left_right(img01), tf.image.flip_left_right(target)
+        # Underwater depth/domain color shift: strong red attenuation + green/blue shift
+        gains = tf.stack([
+            tf.random.uniform([], 0.35, 1.20),
+            tf.random.uniform([], 0.75, 1.18),
+            tf.random.uniform([], 0.70, 1.32),
+        ])
+        img01 = tf.clip_by_value(img01 * gains, 0.0, 1.0)
+        img01 = tf.image.random_hue(img01, 0.10)
+        img01 = tf.image.random_saturation(img01, 0.5, 1.5)
+        img01 = tf.image.random_contrast(img01, 0.6, 1.45)
+        img01 = tf.image.random_brightness(img01, 0.15)
+        # Blue-green turbidity / backscatter veil
+        if tf.random.uniform([]) < 0.45:
+            veil = tf.stack([
+                tf.random.uniform([], 0.05, 0.35),
+                tf.random.uniform([], 0.25, 0.65),
+                tf.random.uniform([], 0.30, 0.78),
+            ])
+            alpha = tf.random.uniform([], 0.05, 0.30)
+            img01 = img01 * (1.0 - alpha) + veil * alpha
+        image = tf.clip_by_value(img01, 0.0, 1.0) * 2.0 - 1.0
+        if tf.random.uniform([]) < 0.30:  # water scatter / motion blur
+            image = tf.nn.avg_pool2d(image[None], 3, 1, "SAME")[0]
+        image += tf.random.normal(tf.shape(image), stddev=tf.random.uniform([], 0.0, 0.05))
+        return tf.clip_by_value(image, -1.0, 1.0), target
+
     image = tf.cast(image, tf.float32) / 127.5 - 1.0
     if tf.random.uniform([]) < 0.5:
         image, target = tf.image.flip_left_right(image), tf.image.flip_left_right(target)

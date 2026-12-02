@@ -23,10 +23,10 @@ import numpy as np
 from PIL import Image
 
 TILE = 160
-TRAIN_FRACS = (0.35, 0.50, 0.70)
-VAL_FRAC = 0.50
-MAX_TRAIN_IMGS = 5000
-MAX_EVAL_IMGS = 450
+TRAIN_FRACS = (0.75, 0.90, 1.00)  # full-height / wide crops so large close-range debris stays intact
+VAL_FRAC = 1.00                   # 2 overlapping full-height squares (e.g. 1080x1080) per 1920x1080 frame
+MAX_TRAIN_IMGS = 5500
+MAX_EVAL_IMGS = 1000              # use ALL val (545) and ALL Lokrum test (972) frames!
 
 # Excluded categories (natural flora/fauna + ROV hardware -> hard negatives)
 EXCLUDE_CAT_IDS = {6, 8, 9, 15, 17, 27, 28, 36, 38, 39, 40}
