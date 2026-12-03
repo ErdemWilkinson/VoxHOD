@@ -565,7 +565,7 @@ interpreter at threshold 0.2 ([benchmarks/esp32-p4-check](benchmarks/esp32-p4-ch
   crashed inside one of them (`esp_nn_conv_s8_1x1`); copying the model to a
   16-byte aligned buffer and aligning the arena fixed it.
 
-The heat-only files from 2026-11-23/24 (`40×40×1` output) have not been run on the board yet.
+The heat-only files (`40×40×1` output) were subsequently measured on the same board on 2026-12-01 (`FN_HSD`: **155.08 ms/tile**, **211.9 KB** arena; `FV_HSD`: **335.70 ms/tile**, **323.4 KB** arena) — see [v1.0 ESP32-P4 verification](#v10-esp32-p4-verification-3-seed-check--spatial-tracking-2026-12-01).
 
 What the timing does and does not show:
 
@@ -603,20 +603,29 @@ Flash is not the limit (v3 takes 5% of a 4 MB flash). On an ESP32-S3 (240 MHz) t
 is estimated at roughly 1.2 to 2.5 times the P4's (v3 about 0.4 to 0.8 s, nano about 0.2 to
 0.4 s per tile), not measured. In short: on an ESP32-S3 without PSRAM, use nano.
 
-## VoxHOD-Offshore v1.0 (`SeaDronesSee`, CC0 1.0) & Subsea Initial Diagnostics (2026-12-02)
+## VoxHOD-Offshore v1.0 (`SeaDronesSee`, CC0 1.0) & Subsea v0.1-alpha (2026-12-02 / 03)
 
-Using the exact same `160×160 → 40×40×1` heat-only architecture, `VoxHOD-Offshore v1.0` was trained on **SeaDronesSee** (`CC0 1.0`, `scripts/prepare_seadronessee.py`: `11,408` train / `4,748` val / `4,512` unseen test tiles; class `0 = swimmer`, boats/jetskis/buoys kept as hard negatives).
+Using the exact same `160×160 → 40×40×1` heat-only architecture, **VoxHOD-Offshore v1.0** ([Hugging Face, Apache 2.0](https://huggingface.co/inviolus/VoxHOD-Offshore)) was trained on **SeaDronesSee** (`CC0 1.0`, `scripts/prepare_seadronessee.py`: `11,408` train / `4,748` val / `4,512` unseen test tiles / `755` swimmers; class `0 = swimmer`, boats/jetskis/buoys kept as hard negatives).
 
-| Model (`SeaDronesSee` unseen `test`) | Size | `@80%Rec` FA/tile | `@80%Rec` Prec | `@0.3FA` Recall | Small (`8–16 px`) | `@0.1FA` Recall |
+| Model (`SeaDronesSee` unseen `test`, full-int8) | Size | `@80%Rec` FA/tile | `@80%Rec` Prec | `@0.3FA` Recall | Small (`8–16 px`) | `@0.1FA` Recall |
 |---|---:|---:|---:|---:|---:|---:|
-| `FN_BASE` (nano) | `74.7 KB` | `0.185` | `42.2%` | `86.1%` | `97.0%` | `70.6%` |
+| `FN_BASE` (nano, 3-seed CI `S1/S2/S3`) | `74.7 KB` | `0.208 ± 0.032` (`0.185 / 0.244 / 0.194`) | `39.7%` (mean) | `84.0 ± 1.8%` | `96.5 ± 0.6%` | `70.6%` (`S1`) |
 | `FN_HSD` (3-teacher distilled) | `74.7 KB` | `0.238` | `36.2%` | `82.8%` | `96.6%` | `66.0%` |
 | `FN_SOUP` (3-branch soup) | `74.7 KB` | `0.225` | `37.4%` | `83.2%` | `96.2%` | `67.0%` |
-| `FV_HSD` (3-teacher distilled) | `191.0 KB` | `0.129` | `51.1%` | `87.8%` | `97.5%` | `76.6%` |
-| **`FV_SOUP` (3-teacher HSD + Soup)** | **`191.0 KB`** | **`0.112`** | **`54.7%`** | **`88.9%`** | **`97.9%`** | **`79.3%`** |
+| `FV_HSD` (full, 3-seed CI `S1/S2/S3`) | `191.0 KB` | `0.124 ± 0.022` (`0.129 / 0.143 / 0.099`) | `52.9%` (mean) | `88.1 ± 1.3%` | `98.2 ± 0.6%` | `76.6%` (`S1`) |
+| `FV_SOUP` (3-branch soup from `FV_HSD_S1`) | `191.0 KB` | `0.112` | `54.7%` | `88.9%` | `97.9%` | `79.3%` |
+| **`FV_SOUP_V2` (3-branch soup from `FV_HSD_S3` + QAT)** | **`191.0 KB`** | **`0.089`** | **`60.2%`** | **`90.7%`** | **`98.3%`** | **`81.3%`** |
 
-- **Real ESP32-P4 (`rev v1.3`, `360 MHz`) Triple-Stack Benchmark:** Running `VoxHOD-Offshore Nano` (`74.7 KB`, **`155.36 ms/tile`**, `211.9 KB` arena) + `Flâneur 1 km` (`60.2 KB`, **`1.652 ms`**, `12.0 KB` SRAM) + `Voice Hat A C=96` (`177.6 KB`, **`630.46 ms / 4 s`**) in a single firmware fits comfortably (`312.5 KB` Flash, `268.8 KB` total arena).
-- **Subsea (`SeaClear`, CC BY 4.0, `scripts/prepare_seaclear.py`, `VOX_UNDERWATER_AUG=1`):** Zero-leakage geographic split (`Bistrina + Marseille` → unseen `Jakljan+Slano` val & `Lokrum` test) with full-height tiles and underwater red-attenuation / backscatter-veil augmentation reaches `t=0.20` recall **`34.2%`** (`FV_V11`, `191 KB`) on unseen val and **`16.7%`** (`FN_V11`, `74.7 KB`, `@0.3FA 5.8%`) on unseen `Lokrum`. Published honestly as an experimental baseline at [inviolus/VoxHOD-Subsea](https://huggingface.co/inviolus/VoxHOD-Subsea) — 29 heterogeneous close-range debris classes across different seabed ecosystems remain too diverse for a 75 KB single-class point heatmap without in-domain or multi-class fine-tuning.
+- **Real ESP32-P4 (`rev v1.3`, `360 MHz`) Triple-Stack Benchmark:** Running `VoxHOD-Offshore Nano` (`74.7 KB`, **`155.36 ms/tile`**, `211.9 KB` arena) + `Flâneur 1 km` (`60.2 KB`, **`1.652 ms`**, `12.0 KB` SRAM) + `Voice Hat A C=96` (`177.6 KB`, **`630.46 ms / 4 s`**, `44.9 KB` arena) in a single firmware fits comfortably (`312.5 KB` Flash, `268.8 KB` total arena).
+- **Subsea v0.1-alpha (`SeaClear`, CC BY 4.0, `scripts/prepare_seaclear.py`, `VOX_UNDERWATER_AUG=1`):** Zero-leakage geographic split (`Bistrina + Marseille` → unseen `Jakljan+Slano` val & `Lokrum` test) with full-height tiles and underwater red-attenuation / backscatter-veil augmentation reaches `t=0.20` recall **`34.2%`** (`FV_V11`, `191 KB`) on unseen val and **`16.7%`** (`FN_V11`, `74.7 KB`, `@0.3FA 5.8%`) on unseen `Lokrum`. Published honestly as an experimental baseline at [inviolus/VoxHOD-Subsea](https://huggingface.co/inviolus/VoxHOD-Subsea) — 29 heterogeneous close-range debris classes across different seabed ecosystems remain too diverse for a 75 KB single-class point heatmap without in-domain or multi-class fine-tuning.
+
+```python
+from huggingface_hub import hf_hub_download
+
+# VoxHOD Terra (CC BY 4.0) or Offshore (Apache 2.0)
+cfg = hf_hub_download("inviolus/VoxHOD-Offshore", "config.json")
+model = hf_hub_download("inviolus/VoxHOD-Offshore", "voxhod_offshore_v1_soup_v2_int8.tflite")
+```
 
 ## Limitations
 
