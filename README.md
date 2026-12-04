@@ -1,5 +1,7 @@
 # VoxHOD: tiny aerial person detector
 
+**[Live Browser Demo (Hugging Face Space — 100% local WASM)](https://huggingface.co/spaces/inviolus/voxhod-demo)** · [Terra HF](https://huggingface.co/inviolus/VoxHOD) · [Offshore HF](https://huggingface.co/inviolus/VoxHOD-Offshore) · [Subsea HF (alpha)](https://huggingface.co/inviolus/VoxHOD-Subsea)
+
 *Keywords: human detection, person detection, aerial, drone, search and rescue,
 TFLite, int8, TinyML, ESP32-S3, microcontroller.*
 
