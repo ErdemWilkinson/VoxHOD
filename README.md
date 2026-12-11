@@ -1,6 +1,6 @@
 # VoxHOD: tiny aerial person detector
 
-**[Live Browser Demo (Hugging Face Space — 100% local WASM)](https://huggingface.co/spaces/inviolus/voxhod-demo)** · [Terra HF](https://huggingface.co/inviolus/VoxHOD) · [Offshore HF](https://huggingface.co/inviolus/VoxHOD-Offshore) · [Subsea HF (alpha)](https://huggingface.co/inviolus/VoxHOD-Subsea)
+[Browser demo](https://huggingface.co/spaces/inviolus/voxhod-demo) (Hugging Face Space, runs locally in WASM) · [Terra HF](https://huggingface.co/inviolus/VoxHOD) · [Offshore HF](https://huggingface.co/inviolus/VoxHOD-Offshore) · [Subsea HF (alpha)](https://huggingface.co/inviolus/VoxHOD-Subsea)
 
 *Keywords: human detection, person detection, aerial, drone, search and rescue,
 TFLite, int8, TinyML, ESP32-S3, microcontroller.*
@@ -19,9 +19,9 @@ text. Text and people are kept in separate models so that each stays small.
 
 **Status:** measured on the HERIDAL test set and, as external checks, on one
 WiSARD clip and on 4,000 empty NOMAD tiles from another camera. Speed, memory
-and the output on real tiles are checked on an **ESP32-P4 (rev v1.3)** board —
-including the newer `40×40×1` heat-only files (`FN_HSD`: **155.1 ms/tile**,
-**211.9 KB** arena; `FV_HSD`: **335.7 ms/tile**, **323.4 KB** arena). Not yet
+and the output on real tiles are checked on an ESP32-P4 (rev v1.3) board,
+including the newer `40×40×1` heat-only files (FN_HSD: 155.1 ms per tile,
+211.9 KB arena; FV_HSD: 335.7 ms per tile, 323.4 KB arena). Not yet
 run in flight. Published: v3 (197 KB) and nano (75 KB), plus the heat-only
 files (nano v2 HSD and Soup, 75 KB; v4 HSD and Soup, 191 KB; see
 [Heat-only](#heat-only--balanced-loss--self-distillation--model-soup-2026-11-23--24)
@@ -432,27 +432,27 @@ are compared at matched operating points instead; see
 | R1–R5 | 2026-11-16 | S + 1,920 hard negatives mined from the training photos (`scripts/mine_negatives.py`), 5 runs against 5 without | see Experiments | see Experiments | not published: gate not met. Same pattern as S: NOMAD false alarms at the budget fall 1.02 → 0.24 per tile, HERIDAL recall at that threshold falls 10.5 points (95% −18.3 / −3.9). The hard negatives cut the validation false alarms (white rocks on karst grass) by only 10% (1.46 → 1.32 per empty tile; HERIDAL-only 0.40). Caveat: CPU-limited, about 60% of the controls' optimizer steps |
 | T1–T5 | 2026-11-17 | R + 672 empty drone tiles of similar terrain from Serbia ([Zenodo 14169485](https://zenodo.org/records/14169485), CC BY 4.0; hand-checked for people, 92 of 764 dropped; `scripts/mine_external.py`), 5 runs against 5 without | see Experiments | see Experiments | not published: gate not met. Both primaries pass (HERIDAL recall at 0.3 false alarms per tile +3.7 points, 95% +0.4 / +6.3; NOMAD false alarms at the budget 1.02 → 0.40 per tile), but two guards fail: HERIDAL recall at the budget threshold −3.2 points (95% −7.1 / +0.4) and WiSARD top-2 frame hit −3.7 points. The new tiles halve the validation white-rock false alarms (1.32 → 0.67 per empty tile; HERIDAL-only 0.40). Caveat: 1.7× the controls' optimizer steps, in T's favour. Last data step of the stop rule: nano is frozen |
 | C1–C5 | 2026-11-17 | two stages from cached heatmaps (`scripts/two_stage.py`): nano flags tiles (gate keeps 97% of val people), [VoxScout](https://github.com/ErdemWilkinson/VoxScout) re-checks only those | see Experiments | see Experiments | not shipped: gate not met on one guard. At matched val recall, false alarms fall 6× (HERIDAL 0.243 → 0.039, NOMAD 0.79 → 0.14 per tile) with HERIDAL recall +3.3 points; recall at 0.3 false alarms per tile +10.4 (95% +6.5 / +14.9); WiSARD top-2 100%. The budget rule drives the threshold down to 0.04, where HERIDAL false alarms rise +0.34 (guard ≤ +0.05). Nano still passes 44-78% of tiles; VoxScout on the P4 is not measured. Would be a VoxScout pipeline, not a VoxHOD file. **Same evening, with the int8 VoxScout file the device would run (C8):** gate met (recall at 0.3 false alarms per tile +6.1 points, 95% +1.6 / +10.5; NOMAD at budget −0.18 per tile; all guards pass), with caveats: second look at the same test set, the pass depends on where the budget threshold lands, and WiSARD person recall at matched val recall is 6.8 points lower. Next: VoxScout int8 speed and RAM on the P4 |
-| H1–H3 | 2026-11-23 | nano (`74.7 KB`, 37,297 params) with `VOX_HEAT_ONLY=1` (`40×40×1` centre heatmap only, giving all 256 int8 steps to the heatmap) and `VOX_BALANCED_LOSS=1` (negative focal term normalised per tile instead of per positive), 3 seeds on `voxhod_g` (55% of HERIDAL train) | see below | see below | recipe step; +3.2 points HERIDAL recall at matched val recall vs `K1L–K3L` (95% hier. CI +0.1 / +6.9) |
-| **HSD1–HSD3** | 2026-11-23 | 3-model ensemble self-distillation (`scripts/ensemble_heat.py`, `H1+H2+H3` mean heatmap → single `74.7 KB` QAT int8 student), 3 seeds on `voxhod_g` (55% train) | 81.7% / 19.0% (`HSD1`, `t=0.20`) | 64.8% @ 0.5 FA (`HSD1`) | **pre-release on GitHub** (`voxhod_nano_hsd_int8.tflite`). All 3 seeds beat `K1L–K3L` and published `nano` (100% data): mean FA at 80% HERIDAL recall **0.256** (`0.227–0.302`) vs `K` `0.405`, published `nano` `0.496` and published `v3` (`197 KB`) `0.267`; recall at `0.3` FA **80.3%** vs `K` `77.7%` and `nano` `74.7%`. Paired vs `H1–H3`: test FA at val-matched recall −0.109/tile (95% −0.206 / −0.026). Caveat: `40×40×1` centre-only output (no `log_w/log_h` box channels) and 55% training split; full-data retrain next |
-| **HSOUP** | 2026-11-23 | Model Soup (`scripts/model_soup.py`): 3 low-LR branches warm-started from `H1`, weight-averaged + BatchNorm recalibrated + QAT (`74.7 KB`) on `voxhod_g` (55% train) | **84.1%** / 15.5% (`t=0.20`) | **68.8%** @ 0.5 FA | **pre-release on GitHub & HF** (`voxhod_nano_hsoup_int8.tflite`). Strongest out-of-distribution (WiSARD) generalisation at nano size (+10.8 points over published `nano` and +9.6 over `v3` at `0.5` FA/tile) and 84.6% small-person (8–16 px) recall at `t=0.20`; FA at 80% HERIDAL recall `0.299` vs `nano` `0.496`. Caveat: single run, 55% split, `40×40×1` output |
-| **FN_HSD / FN_SOUP** | 2026-11-24 | full **100% HERIDAL** nano (`74.7 KB`, heat-only `40×40×1` + balanced loss): 3 teachers → self-distilled `FN_HSD`, then 3-branch Model Soup `FN_SOUP` | `FN_HSD`: 81.7% / **20.8%** (`t=0.20`); `FN_SOUP`: **84.7%** / 17.3% | 63.3% / 63.2% @ 0.5 FA | **on GitHub Release & HF** (`voxhod_nano_v2_hsd_int8.tflite`, `voxhod_nano_v2_soup_int8.tflite`). `FN_HSD` reaches **0.225 FA** at 80% HERIDAL recall (−55% vs published `nano` `0.496`, −16% vs `192 KB` `v3` `0.267`) and `0.85` FA on full 4,000 NOMAD tiles; `FN_SOUP` reaches **81.2%** recall at `0.3` FA and **84.7%** at `t=0.20` |
-| **FV_HSD** | 2026-11-24 | full **100% HERIDAL** width-1.0 VoxHOD (`191.0 KB`, heat-only `40×40×1` + balanced loss): 3 teachers → self-distilled `FV_HSD` | 79.6% / **29.9%** (`t=0.20`, FA 0.20) | 63.7% @ 0.5 FA | **on GitHub Release & HF** (`voxhod_v4_hsd_int8.tflite`). Highest recall at `0.3` FA overall (**82.0%**, 8–16 px **81.2%** vs `v3` `80.6%`), `0.228` FA at 80% recall (`v3` `0.267`), `0.96` on 4,000 NOMAD tiles (`v3` `1.05`), and +4.5 points on WiSARD (`63.7%` vs `59.2%`), while 1.2 KB smaller than `v3` |
+| H1–H3 | 2026-11-23 | nano (74.7 KB, 37,297 parameters) with `VOX_HEAT_ONLY=1` (`40×40×1` centre heatmap only, so all 256 int8 steps go to the heatmap) and `VOX_BALANCED_LOSS=1` (negative focal term normalised per tile instead of per positive), 3 seeds on `voxhod_g` (55% of HERIDAL train) | see below | see below | recipe step: +3.2 points HERIDAL recall at matched validation recall against K1L–K3L (95% hierarchical interval +0.1 / +6.9) |
+| HSD1–HSD3 | 2026-11-23 | 3-model ensemble self-distillation (`scripts/ensemble_heat.py`: mean heatmap of H1–H3 → one 74.7 KB QAT int8 student), 3 seeds on `voxhod_g` (55% train) | 81.7% / 19.0% (HSD1, threshold 0.20) | 64.8% at 0.5 false alarms per tile (HSD1) | pre-release on GitHub (`voxhod_nano_hsd_int8.tflite`). All 3 seeds beat K1L–K3L and the published nano (trained on all the data): mean false alarms per tile at 80% HERIDAL recall 0.256 (0.227–0.302), against 0.405 for K, 0.496 for the published nano and 0.267 for v3 (197 KB); recall at 0.3 false alarms per tile 80.3%, against 77.7% (K) and 74.7% (nano). Paired against H1–H3: test false alarms at validation-matched recall −0.109 per tile (95% −0.206 / −0.026). Caveats: centre-only output with no box-size channels, and the 55% training split |
+| HSOUP | 2026-11-23 | Model Soup (`scripts/model_soup.py`): 3 low-learning-rate branches warm-started from H1, weights averaged, batch norm recalibrated, then QAT (74.7 KB), on `voxhod_g` (55% train) | 84.1% / 15.5% (threshold 0.20) | 68.8% at 0.5 false alarms per tile | pre-release on GitHub and HF (`voxhod_nano_hsoup_int8.tflite`). Highest WiSARD recall of the nano-size files: +10.8 points over the published nano and +9.6 over v3 at 0.5 false alarms per tile. 84.6% recall on 8–16 px people at threshold 0.20; 0.299 false alarms per tile at 80% HERIDAL recall (nano 0.496). Caveats: one run, 55% split, centre-only output |
+| FN_HSD / FN_SOUP | 2026-11-24 | nano on all of HERIDAL (74.7 KB, heat-only output, balanced loss): 3 teachers → self-distilled FN_HSD, then a 3-branch Model Soup, FN_SOUP | FN_HSD: 81.7% / 20.8% (threshold 0.20); FN_SOUP: 84.7% / 17.3% | 63.3% / 63.2% at 0.5 false alarms per tile | on the GitHub release and HF (`voxhod_nano_v2_hsd_int8.tflite`, `voxhod_nano_v2_soup_int8.tflite`). FN_HSD: 0.225 false alarms per tile at 80% HERIDAL recall (−55% against the published nano's 0.496, −16% against v3's 0.267 at 192 KB) and 0.85 on all 4,000 NOMAD tiles. FN_SOUP: 81.2% recall at 0.3 false alarms per tile |
+| FV_HSD | 2026-11-24 | width-1.0 VoxHOD on all of HERIDAL (191.0 KB, heat-only output, balanced loss): 3 teachers → self-distilled FV_HSD | 79.6% / 29.9% (threshold 0.20, 0.20 false alarms per tile) | 63.7% at 0.5 false alarms per tile | on the GitHub release and HF (`voxhod_v4_hsd_int8.tflite`). Highest recall at 0.3 false alarms per tile in this table (82.0%; 81.2% on 8–16 px people against v3's 80.6%), 0.228 false alarms per tile at 80% recall (v3 0.267), 0.96 on 4,000 NOMAD tiles (v3 1.05) and +4.5 points on WiSARD (63.7% against 59.2%), in a file 1.2 KB smaller than v3 |
 
 #### Heat-only + balanced loss + self-distillation & Model Soup (2026-11-23 / 24)
 
-Removing the unused `log_w, log_h` box-size channels (`VOX_HEAT_ONLY=1`) lets the `[0, 1]` sigmoid heatmap use all 256 int8 quantization levels instead of sharing a single output scale with unbounded size channels, reducing QAT files to **74.7 KB** (nano) and **191.0 KB** (full). Normalising the negative focal loss per tile (`VOX_BALANCED_LOSS=1`) avoids large negative-gradient spikes on batches with few people. Strictly unseen-split comparison (`scripts/eval_1124.py`, full 4,000-tile NOMAD set):
+Dropping the unused `log_w, log_h` box-size channels (`VOX_HEAT_ONLY=1`) lets the `[0, 1]` sigmoid heatmap use all 256 int8 levels instead of sharing one output scale with the unbounded size channels. The QAT files become 74.7 KB (nano) and 191.0 KB (full width). Normalising the negative focal loss per tile (`VOX_BALANCED_LOSS=1`) avoids large gradient spikes on batches with few people. All rows on the test split and the full 4,000-tile NOMAD set (`scripts/eval_1124.py`):
 
 | Model, int8 | Size | Train data | HERIDAL `t=0.20` (rec / prec / FA / 8–16 px) | HERIDAL FA @ 80% rec (prec / NOMAD 4k FA) | HERIDAL rec @ 0.3 FA (8–16 px) | WiSARD rec @ 0.5 FA (prec) |
 |---|---:|---:|---|---|---|---|
 | published `nano` (PTQ) | 73.6 KB | 100% | 81.2% / 12.7% / 0.59 / 80.3% | 0.496 (14.7% / 1.26) | 74.7% (72.6%) | 58.0% (19.1%) |
 | published `v3` (QAT) | 192.2 KB | 100% | 83.9% / 20.4% / 0.35 / 84.2% | 0.267 (24.3% / 1.05) | 80.6% (79.9%) | 59.2% (21.0%) |
-| `HSD1` (3-model self-distill) | 74.7 KB | 55% | 81.7% / 19.0% / 0.37 / 82.5% | 0.227 (27.3% / **0.80**) | 80.9% (**81.2%**) | 64.8% (21.7%) |
-| `HSOUP` (3-branch Model Soup) | 74.7 KB | 55% | 84.1% / 15.5% / 0.49 / **84.6%** | 0.299 (22.1% / 0.96) | 80.1% (79.9%) | **68.8%** (**23.1%**) |
+| `HSD1` (3-model self-distill) | 74.7 KB | 55% | 81.7% / 19.0% / 0.37 / 82.5% | 0.227 (27.3% / 0.80) | 80.9% (81.2%) | 64.8% (21.7%) |
+| `HSOUP` (3-branch Model Soup) | 74.7 KB | 55% | 84.1% / 15.5% / 0.49 / 84.6% | 0.299 (22.1% / 0.96) | 80.1% (79.9%) | 68.8% (23.1%) |
 | `HSD_SOUP` (Soup on top of HSD1) | 74.7 KB | 55% | 82.5% / 15.9% / 0.46 / 82.9% | 0.378 (18.6% / 1.15) | 79.6% (78.6%) | 65.7% (21.1%) |
-| **`FN_HSD`** (nano v2, self-distill) | **74.7 KB** | **100%** | 81.7% / **20.8%** / **0.33** / 80.8% | **0.225** (**27.4%** / 0.85) | 80.9% (79.9%) | 63.3% (21.9%) |
-| **`FN_SOUP`** (nano v2, Model Soup) | **74.7 KB** | **100%** | **84.7%** / 17.3% / 0.43 / 83.3% | 0.259 (24.7% / 0.97) | 81.2% (79.5%) | 63.2% (20.5%) |
-| **`FV_HSD`** (full v4, self-distill) | **191.0 KB** | **100%** | 79.6% / **29.9%** / **0.20** / 79.1% | 0.228 (27.3% / 0.96) | **82.0%** (**81.2%**) | 63.7% (21.3%) |
-| **`FV_SOUP`** (full v4, Model Soup) | **191.0 KB** | **100%** | 81.2% / 26.8% / 0.23 / 80.8% | **0.195** (**30.4%** / **0.81**) | 81.2% (80.8%) | 61.3% (21.7%) |
+| `FN_HSD` (nano v2, self-distill) | 74.7 KB | 100% | 81.7% / 20.8% / 0.33 / 80.8% | 0.225 (27.4% / 0.85) | 80.9% (79.9%) | 63.3% (21.9%) |
+| `FN_SOUP` (nano v2, Model Soup) | 74.7 KB | 100% | 84.7% / 17.3% / 0.43 / 83.3% | 0.259 (24.7% / 0.97) | 81.2% (79.5%) | 63.2% (20.5%) |
+| `FV_HSD` (full v4, self-distill) | 191.0 KB | 100% | 79.6% / 29.9% / 0.20 / 79.1% | 0.228 (27.3% / 0.96) | 82.0% (81.2%) | 63.7% (21.3%) |
+| `FV_SOUP` (full v4, Model Soup) | 191.0 KB | 100% | 81.2% / 26.8% / 0.23 / 80.8% | 0.195 (30.4% / 0.81) | 81.2% (80.8%) | 61.3% (21.7%) |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/voxhod-heat-only-dark.svg">
@@ -474,26 +474,48 @@ Original `v3` and `nano` (`[1,40,40,3]` with box size channels) remain untouched
 
 #### v1.0 ESP32-P4 verification, 3-seed check & spatial tracking (2026-12-01)
 
-1. **Real ESP32-P4 (`rev v1.3`, ESP-IDF 5.3.5 + `esp-tflite-micro` 1.4.2, 16-byte aligned, 200 HERIDAL test tiles):**
+**On the ESP32-P4.** Same board as below (rev v1.3, ESP-IDF 5.3.5, `esp-tflite-micro` 1.4.2, model in a 16-byte aligned buffer), 200 HERIDAL test tiles:
 
-| Model, int8 (`40×40×1`) | File size | Arena RAM | ESP32-P4 mean latency | Notes |
+| int8 file, `40×40×1` output | File | Arena | Mean latency per tile | Notes |
 |---|---:|---:|---:|---|
-| **`FN_HSD`** (nano v2, dense `3×3` head) | **74.7 KB** | **211.9 KB** (216,972 B) | **155.08 ms / tile** | PC↔P4 peak match, `mean_diff = 0.04 LSB` |
-| **`FV_HSD`** (full v4, dense `3×3` head) | **191.0 KB** | **323.4 KB** (331,180 B) | **335.70 ms / tile** | PC↔P4 peak match verified |
-| `FN_SEP` (`VOX_SEP_HEAD=1 + ReLU6` ablation) | 68.7 KB | 212.4 KB (217,500 B) | 159.47 ms / tile | `@80% rec` FA `0.240`, WiSARD `64.8%` |
-| `FV_SEP` (`VOX_SEP_HEAD=1 + ReLU6` ablation) | 162.2 KB | 419.2 KB (429,212 B) | 327.02 ms / tile | `@80% rec` FA `0.251`; +96 KB arena vs `FV_HSD` |
+| FN_HSD (nano v2, dense 3×3 head) | 74.7 KB | 211.9 KB (216,972 B) | 155.08 ms | peaks match the PC, mean difference 0.04 int8 steps |
+| FV_HSD (full v4, dense 3×3 head) | 191.0 KB | 323.4 KB (331,180 B) | 335.70 ms | peaks match the PC |
+| FN_SEP (ablation: `VOX_SEP_HEAD=1`, ReLU6) | 68.7 KB | 212.4 KB (217,500 B) | 159.47 ms | 0.240 false alarms per tile at 80% recall, WiSARD 64.8% |
+| FV_SEP (ablation: `VOX_SEP_HEAD=1`, ReLU6) | 162.2 KB | 419.2 KB (429,212 B) | 327.02 ms | 0.251 false alarms per tile at 80% recall; 96 KB more arena than FV_HSD |
 
-   - **Hardware finding:** replacing the final `40×40` dense `3×3` conv (`scripts/train.py`, opt-in `VOX_SEP_HEAD=1`) with depthwise-separable + residual adds 3 separate PSRAM passes and +96 KB arena on `FV_SEP` while ESP32-P4's 128-bit PIE SIMD already runs the original single-pass dense `3×3` head efficiently. The original `FN_HSD` / `FV_HSD` / `FV_SOUP` architecture remains the v1.0 default.
+Replacing the last dense 3×3 conv at 40×40 with a depthwise-separable block and a residual
+(`VOX_SEP_HEAD=1` in `scripts/train.py`, off by default) makes the file smaller but adds three
+passes over PSRAM and, for FV_SEP, 96 KB of arena. The time barely moves (FN_SEP 4.4 ms
+slower, FV_SEP 8.7 ms faster), because the P4's SIMD unit already runs the single dense head
+well, and false alarms at 80% recall are a little higher. The dense head stays the default.
 
-2. **3-seed stability on 100% HERIDAL (`scripts/eval_3seed_1201.py`, seeds 1–3):**
-   - **`FV_HSD` (191.0 KB):** `@80% rec` FA = **`0.204 ± 0.026`** (range `0.176–0.228`, every seed beats `v3` `0.267`; seed 2 reaches `0.176` FA / `32.6%` precision), `@0.3 FA` recall = **`82.4 ± 0.4%`**, WiSARD `@0.5 FA` = **`67.1 ± 3.0%`** (+7.9 pts over `v3`).
-   - **`FN_HSD` (74.7 KB):** `@80% rec` FA = **`0.292 ± 0.060`** (range `0.225–0.343`, −41% vs published `nano` `0.496`), `@0.3 FA` recall = **`79.7 ± 1.0%`**, WiSARD `@0.5 FA` = **`64.1 ± 0.8%`** (+6.1 pts over `nano`).
-   - **2026-12-04 Distillation & Soup v2 Upgrade (100% HERIDAL, published on HF):**
-     - **`TERRA_FN_KD` (`74.7 KB`, `voxhod_nano_v2_kd_int8.tflite`, distilled from `FV_HSD_S2`):** `@80% rec` FA = **`0.193`** (`30.6%` precision — beats `191 KB` `FV_SOUP` `0.195`!), **NOMAD 4,000 empty tiles = `0.73` FA/tile** (lowest NOMAD FA at nano size), `@0.3 FA` recall = **`83.3%`** (small `8–16 px` **`82.9%`**), WiSARD `@0.5 FA` = `64.0%`.
-     - **`TERRA_FV_SOUP_V2` (`191.0 KB`, `voxhod_v4_soup_v2_int8.tflite`, 3-branch Soup from `FV_HSD_S2` + QAT):** `@0.3 FA` recall = **`84.1%`** (all-time Terra record, small `81.6%`), `@80% rec` FA = `0.190` (`31.0%` precision, NOMAD `0.91`), **WiSARD `@0.5 FA` = `67.7%`** (+8.5 pts over `v3`).
+**Three seeds on all of HERIDAL** (`scripts/eval_3seed_1201.py`, seeds 1–3):
 
-3. **2D shift-tolerant `2-of-3` spatial tracker on WiSARD (`scripts/wisard_tracker.py`, 0 extra KB):**
-   - Fixed-pixel 3-frame median lost `−16.8` to `−17.9` pts of recall under camera motion. Dilating adjacent frames by `R = 6` heatmap cells (±24 px) before `2-of-3` persistence (`min(H[f], max(dilate(H[f-1]), dilate(H[f+1])))`) cuts recall loss almost 3× (to **`−5.9` pts** on `FN_HSD`, recovering WiSARD `@0.5 FA` from `50.6%` to **`58.5%`** while cutting FA by `−12%`).
+- FV_HSD (191.0 KB): 0.204 ± 0.026 false alarms per tile at 80% recall (0.176–0.228; every
+  seed is below v3's 0.267, seed 2 reaches 0.176 at 32.6% precision), 82.4 ± 0.4% recall at
+  0.3 false alarms per tile, WiSARD 67.1 ± 3.0% at 0.5 false alarms per tile (+7.9 points
+  over v3).
+- FN_HSD (74.7 KB): 0.292 ± 0.060 false alarms per tile at 80% recall (0.225–0.343; −41%
+  against the published nano's 0.496), 79.7 ± 1.0% recall at 0.3 false alarms per tile,
+  WiSARD 64.1 ± 0.8% (+6.1 points over nano).
+
+**Distillation and a second soup (2026-12-04, all of HERIDAL, on Hugging Face):**
+
+- TERRA_FN_KD (74.7 KB, `voxhod_nano_v2_kd_int8.tflite`, distilled from FV_HSD seed 2):
+  0.193 false alarms per tile at 80% recall (30.6% precision; the 191 KB FV_SOUP has 0.195),
+  0.73 false alarms per tile on the 4,000 empty NOMAD tiles (the lowest of the nano-size
+  files), 83.3% recall at 0.3 false alarms per tile (82.9% on 8–16 px people), WiSARD 64.0%.
+- TERRA_FV_SOUP_V2 (191.0 KB, `voxhod_v4_soup_v2_int8.tflite`, 3-branch soup from FV_HSD
+  seed 2, then QAT): 84.1% recall at 0.3 false alarms per tile (the highest of the Terra
+  files; 81.6% on 8–16 px people), 0.190 false alarms per tile at 80% recall (31.0%
+  precision, NOMAD 0.91), WiSARD 67.7% (+8.5 points over v3).
+
+**A shift-tolerant 2-of-3 frame filter on WiSARD** (`scripts/wisard_tracker.py`, no change
+to the model). A 3-frame median at fixed pixels lost 16.8 to 17.9 points of recall because
+the camera moves. Dilating the neighbouring frames by 6 heatmap cells (±24 px) before the
+2-of-3 check, `min(H[f], max(dilate(H[f-1]), dilate(H[f+1])))`, cuts that loss to 5.9
+points on FN_HSD: WiSARD recall at 0.5 false alarms per tile goes from 50.6% to 58.5%, with
+12% fewer false alarms.
 
 n/m: not measured. v1 picked its weights by validation loss, but validation
 tiles are mostly empty and training tiles mostly people, so the lowest loss
@@ -570,7 +592,7 @@ interpreter at threshold 0.2 ([benchmarks/esp32-p4-check](benchmarks/esp32-p4-ch
   crashed inside one of them (`esp_nn_conv_s8_1x1`); copying the model to a
   16-byte aligned buffer and aligning the arena fixed it.
 
-The heat-only files (`40×40×1` output) were subsequently measured on the same board on 2026-12-01 (`FN_HSD`: **155.08 ms/tile**, **211.9 KB** arena; `FV_HSD`: **335.70 ms/tile**, **323.4 KB** arena) — see [v1.0 ESP32-P4 verification](#v10-esp32-p4-verification-3-seed-check--spatial-tracking-2026-12-01).
+The heat-only files (`40×40×1` output) were measured on the same board on 2026-12-01 (FN_HSD: 155.08 ms per tile, 211.9 KB arena; FV_HSD: 335.70 ms per tile, 323.4 KB arena); see [v1.0 ESP32-P4 verification](#v10-esp32-p4-verification-3-seed-check--spatial-tracking-2026-12-01).
 
 What the timing does and does not show:
 
@@ -610,20 +632,40 @@ is estimated at roughly 1.2 to 2.5 times the P4's (v3 about 0.4 to 0.8 s, nano a
 
 ## VoxHOD-Offshore v1.0 (`SeaDronesSee`, CC0 1.0) & Subsea v0.1-alpha (2026-12-02 / 03)
 
-Using the exact same `160×160 → 40×40×1` heat-only architecture, **VoxHOD-Offshore v1.0** ([Hugging Face, Apache 2.0](https://huggingface.co/inviolus/VoxHOD-Offshore)) was trained on **SeaDronesSee** (`CC0 1.0`, `scripts/prepare_seadronessee.py`: `11,408` train / `4,748` val / `4,512` unseen test tiles / `755` swimmers; class `0 = swimmer`, boats/jetskis/buoys kept as hard negatives).
+VoxHOD-Offshore v1.0 ([Hugging Face, Apache 2.0](https://huggingface.co/inviolus/VoxHOD-Offshore))
+uses the same `160×160 → 40×40×1` heat-only architecture, trained on SeaDronesSee (CC0 1.0).
+`scripts/prepare_seadronessee.py` builds 11,408 training, 4,748 validation and 4,512 test tiles
+with 755 swimmers in the test tiles. The only class is swimmer; boats, jet skis and buoys are
+kept as hard negatives. All numbers are full-int8 on the test split, which no model trained on:
 
-| Model (`SeaDronesSee` unseen `test`, full-int8) | Size | `@80%Rec` FA/tile | `@80%Rec` Prec | `@0.3FA` Recall | Small (`8–16 px`) | `@0.1FA` Recall |
+| Model | Size | False alarms per tile at 80% recall | Precision at 80% recall | Recall at 0.3 false alarms per tile | 8–16 px people | Recall at 0.1 false alarms per tile |
 |---|---:|---:|---:|---:|---:|---:|
-| `FN_BASE` (nano, 3-seed CI `S1/S2/S3`) | `74.7 KB` | `0.208 ± 0.032` (`0.185 / 0.244 / 0.194`) | `39.7%` (mean) | `84.0 ± 1.8%` | `96.5 ± 0.6%` | `70.6%` (`S1`) |
-| `FN_HSD` (3-teacher distilled) | `74.7 KB` | `0.238` | `36.2%` | `82.8%` | `96.6%` | `66.0%` |
-| `FN_SOUP` (3-branch soup) | `74.7 KB` | `0.225` | `37.4%` | `83.2%` | `96.2%` | `67.0%` |
-| `FV_HSD` (full, 3-seed CI `S1/S2/S3`) | `191.0 KB` | `0.124 ± 0.022` (`0.129 / 0.143 / 0.099`) | `52.9%` (mean) | `88.1 ± 1.3%` | `98.2 ± 0.6%` | `76.6%` (`S1`) |
-| `FV_SOUP` (3-branch soup from `FV_HSD_S1`) | `191.0 KB` | `0.112` | `54.7%` | `88.9%` | `97.9%` | `79.3%` |
-| **`FV_SOUP_V2` (3-branch soup from `FV_HSD_S3` + QAT)** | **`191.0 KB`** | **`0.089`** | **`60.2%`** | **`90.7%`** | **`98.3%`** | **`81.3%`** |
-| **`OFF_PICO_KD` (`w=0.375` SIMD-aligned, KD from `FV_SOUP_V2`)** | **`55.0 KB`** | **`0.185`** | **`42.0%`** | **`84.6%`** | **`96.2%`** | **`72.3%`** |
+| FN_BASE (nano, 3 seeds) | 74.7 KB | 0.208 ± 0.032 (0.185 / 0.244 / 0.194) | 39.7% (mean) | 84.0 ± 1.8% | 96.5 ± 0.6% | 70.6% (seed 1) |
+| FN_HSD (distilled from 3 teachers) | 74.7 KB | 0.238 | 36.2% | 82.8% | 96.6% | 66.0% |
+| FN_SOUP (3-branch soup) | 74.7 KB | 0.225 | 37.4% | 83.2% | 96.2% | 67.0% |
+| FV_HSD (full width, 3 seeds) | 191.0 KB | 0.124 ± 0.022 (0.129 / 0.143 / 0.099) | 52.9% (mean) | 88.1 ± 1.3% | 98.2 ± 0.6% | 76.6% (seed 1) |
+| FV_SOUP (3-branch soup from FV_HSD seed 1) | 191.0 KB | 0.112 | 54.7% | 88.9% | 97.9% | 79.3% |
+| FV_SOUP_V2 (3-branch soup from FV_HSD seed 3, then QAT) | 191.0 KB | 0.089 | 60.2% | 90.7% | 98.3% | 81.3% |
+| OFF_PICO_KD (width 0.375, channels aligned for SIMD, distilled from FV_SOUP_V2) | 55.0 KB | 0.185 | 42.0% | 84.6% | 96.2% | 72.3% |
 
-- **Real ESP32-P4 (`rev v1.3`, `360 MHz`) Triple-Stack Benchmark:** Running `VoxHOD-Offshore Nano` (`74.7 KB`, **`155.36 ms/tile`**, `211.9 KB` arena) + `Flâneur 1 km` (`60.2 KB`, **`1.652 ms`**, `12.0 KB` SRAM) + [DictarisASR](https://github.com/ErdemWilkinson/DictarisASR) `C=96` (`177.6 KB`, **`630.46 ms / 4 s`**, `44.9 KB` arena) in a single firmware fits comfortably (`312.5 KB` Flash, `268.8 KB` total arena).
-- **Subsea v0.1-alpha (`SeaClear`, CC BY 4.0, `scripts/prepare_seaclear.py`, `VOX_UNDERWATER_AUG=1`):** Zero-leakage geographic split (`Bistrina + Marseille` → unseen `Jakljan+Slano` val & `Lokrum` test) with full-height tiles and underwater red-attenuation / backscatter-veil augmentation reaches `t=0.20` recall **`34.2%`** (`FV_V11`, `191 KB`) on unseen val and **`16.7%`** (`FN_V11`, `74.7 KB`, `@0.3FA 5.8%`) on unseen `Lokrum`. Published honestly as an experimental baseline at [inviolus/VoxHOD-Subsea](https://huggingface.co/inviolus/VoxHOD-Subsea) — 29 heterogeneous close-range debris classes across different seabed ecosystems remain too diverse for a 75 KB single-class point heatmap without in-domain or multi-class fine-tuning.
+FV_SOUP_V2 is the published Offshore file. The 55 KB pico file is close to the 74.7 KB nano
+files at 74% of their size.
+
+**Three models in one firmware.** On the ESP32-P4 (rev v1.3, 360 MHz), one firmware runs
+VoxHOD-Offshore nano (74.7 KB, 155.36 ms per tile, 211.9 KB arena), the Flâneur 1 km policy
+(60.2 KB, 1.652 ms, 12.0 KB arena) and [DictarisASR](https://github.com/ErdemWilkinson/DictarisASR)
+`C=96` (177.6 KB, 630.46 ms per 4 s of audio, 44.9 KB arena). Together they take 312.5 KB of
+flash and 268.8 KB of arena.
+
+**Subsea v0.1-alpha** ([inviolus/VoxHOD-Subsea](https://huggingface.co/inviolus/VoxHOD-Subsea),
+experimental). Trained on SeaClear (CC BY 4.0, `scripts/prepare_seaclear.py`) with
+`VOX_UNDERWATER_AUG=1`, which adds red-light attenuation and a backscatter veil. The split is by
+site so nothing leaks: Bistrina and Marseille for training, Jakljan and Slano for validation,
+Lokrum for test, with full-height tiles. At threshold 0.20, FV_V11 (191 KB) finds 34.2% on the
+validation sites and FN_V11 (74.7 KB) 16.7% on Lokrum (5.8% at 0.3 false alarms per tile).
+That is a weak baseline. SeaClear has 29 close-range debris classes on different kinds of
+seabed, which is too varied for a 75 KB single-class point heatmap without in-domain or
+multi-class training.
 
 ```python
 from huggingface_hub import hf_hub_download
