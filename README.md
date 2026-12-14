@@ -489,6 +489,16 @@ passes over PSRAM and, for FV_SEP, 96 KB of arena. The time barely moves (FN_SEP
 slower, FV_SEP 8.7 ms faster), because the P4's SIMD unit already runs the single dense head
 well, and false alarms at 80% recall are a little higher. The dense head stays the default.
 
+**On the ESP32-C6 (rev v0.2, 160 MHz single-core RISC-V, zero PSRAM, XIP Flash weights, `-O3`, boot free SRAM 449.5 KB, measured 2026-12-14):**
+
+| Model, int8 (`160×160 → 40×40×1`) | Flash Size | Arena (Internal SRAM) | Free SRAM Left | **C6 Mean Latency** | Min / P50 / P95 / Max (Std) | **FPS** | P4 vs C6 |
+|---|---:|---:|---:|---:|---|---:|---:|
+| **`FN_SEP`** (nano sep head) | **68.7 KB** | **212.3 KB** (`217,404 B`) | **226.3 KB** | **1,256.04 ms** | `1255.99 / 1256.05 / 1256.06 / 1256.06 ms` (`±0.03`) | **0.80 FPS** | 7.9× |
+| **`FN_HSD`** (nano v2 / Offshore Nano) | **74.7 KB** | **211.8 KB** (`216,876 B`) | **226.8 KB** | **1,793.90 ms** | `1793.76 / 1793.84 / 1794.02 / 1794.10 ms` (`±0.13`) | **0.56 FPS** | 11.6× |
+| **`FV_HSD`** (full v4, 191 KB) | **191.0 KB** | **318.3 KB** (`325,932 B`) | **120.3 KB** | **6,084.19 ms** | `6084.07 / 6084.12 / 6084.12 / 6084.38 ms` (`±0.13`) | **0.16 FPS** | 18.1× |
+
+All three models — including the 191 KB full `FV_HSD` — run natively on an ESP32-C6 with zero PSRAM when weights are read directly from XIP Flash, leaving `226.8 KB` free internal SRAM on Nano and `120.3 KB` on Full. Without ESP32-P4's PIE SIMD, `FN_SEP`'s depthwise-separable head is **30% faster** than `FN_HSD`'s dense 3×3 head on scalar RISC-V (`1,256 ms` vs `1,794 ms`).
+
 **Three seeds on all of HERIDAL** (`scripts/eval_3seed_1201.py`, seeds 1–3):
 
 - FV_HSD (191.0 KB): 0.204 ± 0.026 false alarms per tile at 80% recall (0.176–0.228; every
