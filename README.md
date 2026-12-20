@@ -499,6 +499,16 @@ well, and false alarms at 80% recall are a little higher. The dense head stays t
 
 All three models — including the 191 KB full `FV_HSD` — run natively on an ESP32-C6 with zero PSRAM when weights are read directly from XIP Flash, leaving `226.8 KB` free internal SRAM on Nano and `120.3 KB` on Full. Without ESP32-P4's PIE SIMD, `FN_SEP`'s depthwise-separable head is **30% faster** than `FN_HSD`'s dense 3×3 head on scalar RISC-V (`1,256 ms` vs `1,794 ms`).
 
+**On the ESP32-S3 (rev v0.2, 240 MHz dual-core Xtensa LX7, PIE SIMD, 2 MB Quad PSRAM, `-O3`, measured 2026-12-20):**
+
+| Model, int8 (`160×160 → 40×40×1`) | Flash Size | Arena (PSRAM) | **S3 Mean Latency** | Min / P50 / Max | **FPS** | Speedup vs C6 |
+|---|---:|---:|---:|---|---:|---:|
+| **`FN_HSD`** (nano v2 / Offshore Nano) | **74.7 KB** | **223.1 KB** (`228,460 B`) | **331.28 ms** | `331.28 / 331.28 / 331.29 ms` | **3.02 FPS** | **5.42×** |
+| **`FN_SEP`** (nano sep head) | **68.7 KB** | **230.7 KB** (`236,284 B`) | **345.12 ms** | `345.11 / 345.12 / 345.13 ms` | **2.90 FPS** | **3.64×** |
+| **`FV_HSD`** (full v4, 191 KB) | **191.0 KB** | **331.7 KB** (`339,628 B`) | **1,016.44 ms** | `1016.44 / 1016.44 / 1016.45 ms` | **0.98 FPS** | **5.99×** |
+
+With ESP32-S3's PIE SIMD vector instructions, `FN_HSD`'s dense 3×3 head actually outruns `FN_SEP` (**3.02 FPS** vs 2.90 FPS) and reaches **5.4×–6.0×** the throughput of ESP32-C6.
+
 **Three seeds on all of HERIDAL** (`scripts/eval_3seed_1201.py`, seeds 1–3):
 
 - FV_HSD (191.0 KB): 0.204 ± 0.026 false alarms per tile at 80% recall (0.176–0.228; every
