@@ -509,6 +509,16 @@ All three models — including the 191 KB full `FV_HSD` — run natively on an E
 
 With ESP32-S3's PIE SIMD vector instructions, `FN_HSD`'s dense 3×3 head actually outruns `FN_SEP` (**3.02 FPS** vs 2.90 FPS) and reaches **5.4×–6.0×** the throughput of ESP32-C6.
 
+**On the ESP32-S3 N16R8 + OV5640 Camera (rev v0.2, 240 MHz, 16 MB Flash, 8 MB Octal PSRAM, `esp-tflite-micro 1.4.4`, `esp-nn 1.6.0`, measured 2026-12-21):**
+
+| Model, int8 (`160×160 → 40×40×1`) | Flash Size | Arena (PSRAM) | **S3 N16R8 Mean Latency** | **FPS** | Live `OV5640` Peak |
+|---|---:|---:|---:|---:|---|
+| **`FN_SEP`** (nano sep head) | **68.7 KB** | **212.6 KB** | **150.38 ms** | **6.65 FPS** | `0.387–0.414` *(5 iters)* |
+| **`FN_HSD`** (nano v2 / Offshore Nano) | **74.7 KB** | **212.1 KB** | **156.46 ms** | **6.39 FPS** | `0.559–0.578` *(5 iters)* |
+| **`FV_HSD`** (full v4, 191 KB) | **191.0 KB** | **321.4 KB** | **414.82 ms** | **2.41 FPS** | `0.203–0.242` *(3 iters)* |
+
+With `8 MB` Octal PSRAM and `esp-nn 1.6.0`, inference latency drops **2.1×–2.5×** compared to the `2 MB` Quad PSRAM SuperMini build — reaching **`6.39–6.65 FPS`** on Nano and **`2.41 FPS`** on Full `FV_HSD` using live `OV5640` `RGB565` frames (`320×240`, `210.9 ms` capture, center-cropped to `160×160×3`).
+
 **Three seeds on all of HERIDAL** (`scripts/eval_3seed_1201.py`, seeds 1–3):
 
 - FV_HSD (191.0 KB): 0.204 ± 0.026 false alarms per tile at 80% recall (0.176–0.228; every
