@@ -55,4 +55,4 @@ VOX_DATA=D:/datasets/voxhod_g VOX_SPLITS=val,test,wisard,nomad_tn_test \
 
 ## License
 
-Code: MIT. Terra weights: `CC BY 4.0` (derived from HERIDAL `CC BY 3.0`).
+Code: [Apache License 2.0](LICENSE) (see [NOTICE](NOTICE)). Terra weights: `CC BY 4.0` (derived from HERIDAL `CC BY 3.0`); see [MODEL_LICENSE.md](MODEL_LICENSE.md).
