@@ -24,7 +24,7 @@ import tensorflow as tf
 
 from train import ARTIFACTS, DATA, STRIDE, to_int8_tflite
 
-THRESHOLDS = [round(t, 2) for t in np.arange(0.10, 0.80, 0.05)]
+THRESHOLDS = [round(t, 2) for t in np.arange(0.10, 0.96, 0.05)]
 
 
 def run_float(model, images):
@@ -45,9 +45,25 @@ def run_int8(path: Path, images):
     return np.stack(outputs)
 
 
-def peaks(heat: np.ndarray) -> np.ndarray:
+def peaks(heat: np.ndarray, min_dist_cells: float = 1.5) -> np.ndarray:
+    """3x3 local maxima with score-ordered distance NMS to break flat-plateau ties."""
     pooled = tf.nn.max_pool2d(heat[None, :, :, None], 3, 1, "SAME")[0, :, :, 0].numpy()
-    return np.where(heat == pooled, heat, 0.0)
+    ys, xs = np.nonzero((heat == pooled) & (heat > 0.0))
+    if not len(ys):
+        return np.zeros_like(heat)
+    order = np.argsort(-heat[ys, xs])
+    out = np.zeros_like(heat)
+    kept_y: list[int] = []
+    kept_x: list[int] = []
+    d2_lim = min_dist_cells * min_dist_cells
+    for idx in order:
+        y, x = int(ys[idx]), int(xs[idx])
+        if any((y - ky) ** 2 + (x - kx) ** 2 <= d2_lim for ky, kx in zip(kept_y, kept_x)):
+            continue
+        kept_y.append(y)
+        kept_x.append(x)
+        out[y, x] = heat[y, x]
+    return out
 
 
 def score(outputs: np.ndarray, boxes: np.ndarray, counts: np.ndarray) -> dict:
@@ -65,7 +81,11 @@ def score(outputs: np.ndarray, boxes: np.ndarray, counts: np.ndarray) -> dict:
                 hit = np.flatnonzero(~used & (gt[:, 0] - STRIDE <= cx) & (cx <= gt[:, 2] + STRIDE)
                                      & (gt[:, 1] - STRIDE <= cy) & (cy <= gt[:, 3] + STRIDE))
                 if len(hit):
-                    used[hit[0]] = True
+                    # Match closest unmatched GT box centre rather than arbitrary first index
+                    gcx = 0.5 * (gt[hit, 0] + gt[hit, 2])
+                    gcy = 0.5 * (gt[hit, 1] + gt[hit, 3])
+                    best_gt = hit[int(np.argmin((gcx - cx) ** 2 + (gcy - cy) ** 2))]
+                    used[best_gt] = True
             found[threshold][0] += int(used.sum())
             found[threshold][1] += len(centres)
             found[threshold][2] += len(gt)

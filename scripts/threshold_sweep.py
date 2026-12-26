@@ -29,7 +29,7 @@ import tensorflow as tf  # noqa: E402
 
 DATA = Path(os.environ.get("VOX_DATA", "D:/datasets/voxhod"))
 STRIDE = 4
-THRESHOLDS = np.round(np.arange(0.02, 0.805, 0.01), 2)
+THRESHOLDS = np.round(np.arange(0.02, 0.955, 0.01), 2)
 SPLITS = tuple(os.environ.get("VOX_SPLITS", "val,test,wisard").split(","))  # val must come first
 
 
@@ -48,16 +48,28 @@ def heatmaps(path: Path, images: np.ndarray) -> np.ndarray:
     return result
 
 
-def peak_lists(heat: np.ndarray) -> list:
-    """Per tile: (scores high to low, centres in px) of local maxima above the lowest threshold."""
+def peak_lists(heat: np.ndarray, min_dist_cells: float = 1.5) -> list:
+    """Per tile: (scores high to low, centres in px) of local maxima above the lowest threshold,
+    with score-ordered distance NMS to eliminate flat-plateau duplicate peaks."""
     heat = heat.astype(np.float32)
     pooled = tf.nn.max_pool2d(heat[..., None], 3, 1, "SAME")[..., 0].numpy()
+    d2_lim = min_dist_cells * min_dist_cells
     lists = []
     for h, p in zip(heat, pooled):
         ys, xs = np.nonzero((h == p) & (h >= THRESHOLDS[0]))
+        if not len(ys):
+            lists.append((np.zeros(0, np.float32), np.zeros((0, 2), np.float32)))
+            continue
         s = h[ys, xs]
         order = np.argsort(-s)
-        lists.append((s[order], np.stack([(xs[order] + 0.5) * STRIDE, (ys[order] + 0.5) * STRIDE], 1)))
+        kept = []
+        for idx in order:
+            y, x = int(ys[idx]), int(xs[idx])
+            if any((y - ys[k]) ** 2 + (x - xs[k]) ** 2 <= d2_lim for k in kept):
+                continue
+            kept.append(int(idx))
+        k_arr = np.array(kept, dtype=np.int32)
+        lists.append((s[k_arr], np.stack([(xs[k_arr] + 0.5) * STRIDE, (ys[k_arr] + 0.5) * STRIDE], 1)))
     return lists
 
 
@@ -82,7 +94,11 @@ def per_tile_counts(lists, boxes, counts):
                 hit = np.flatnonzero(~used & (gt[:, 0] - STRIDE <= cx) & (cx <= gt[:, 2] + STRIDE)
                                      & (gt[:, 1] - STRIDE <= cy) & (cy <= gt[:, 3] + STRIDE))
                 if len(hit):
-                    used[hit[0]] = True
+                    # Match closest unmatched GT box centre rather than arbitrary first index
+                    gcx = 0.5 * (gt[hit, 0] + gt[hit, 2])
+                    gcy = 0.5 * (gt[hit, 1] + gt[hit, 3])
+                    best_gt = hit[int(np.argmin((gcx - cx) ** 2 + (gcy - cy) ** 2))]
+                    used[best_gt] = True
             tp[t, j], small_tp[t, j] = int(used.sum()), int((used & small).sum())
     return tp, pred, small_tp, counts.astype(np.int32), small_people
 

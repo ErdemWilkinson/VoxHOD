@@ -135,7 +135,8 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
 
     print(f"Indexing {root} ...", flush=True)
-    file_map = {p.name: p for p in root.rglob("*.jpg")}
+    # Key by POSIX-normalized relative path to prevent basename collisions across sites
+    file_map = {p.relative_to(root).as_posix(): p for p in root.rglob("*.jpg")}
     coco = json.loads((root / "dataset.json").read_text(encoding="utf-8"))
 
     anns_by_img: dict[int, list[list[float]]] = defaultdict(list)
@@ -148,7 +149,8 @@ def main() -> None:
 
     splits: dict[str, list[tuple[Path, np.ndarray]]] = {"train": [], "val": [], "test": []}
     for im in coco["images"]:
-        p = file_map.get(im["file_name"])
+        rel_key = im["file_name"].replace("\\", "/").lstrip("./")
+        p = file_map.get(rel_key)
         if p is None:
             continue
         rel_parts = p.relative_to(root).parts

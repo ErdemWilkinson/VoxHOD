@@ -37,7 +37,8 @@ Evaluated on the official HERIDAL test split (`3,507` tiles, `372` people), exte
 
 ## Honest Negative Results & Known Limitations
 
-- **Cross-camera false alarms (NOMAD):** Single-camera HERIDAL training still causes `0.81–1.07 FA/tile` on empty NOMAD terrain.
+- **Cross-camera false alarms (NOMAD) & multi-seed variance:** Single-camera HERIDAL training still causes `0.81–1.07 FA/tile` on empty NOMAD terrain. Across 3 seeds, `FA @ 80% Rec` is **`0.292 ± 0.060`** (`mean ± std`) and empty NOMAD FA is **`0.95 ± 0.09`**.
+- **ESP32-P4 INT8 vs desktop TFLite LSB discrepancy:** On-device `esp-tflite-micro` parity testing observed **`max_abs_lsb_diff=191/212`** and **`27/163` frame detection deltas** vs desktop TFLite reference (due to ESP-NN kernel rounding/activation accumulation differences); validate thresholds on target silicon before field use.
 - **v5 Multi-Domain FG-KD (`train_v5_md.py`, 2026-12-24 — not promoted):** Pooling HERIDAL + SARD + Serbia/Karst negatives with ISP randomization and 4x foreground-weighted distillation raised external `WiSARD` recall by `+9.7 pts` (`62.2% -> 71.9%`), but a short 6-epoch teacher caused severe over-triggering (`HERIDAL test FA 0.330 -> 0.651`, `NOMAD FA 1.073 -> 1.893`). `FN_HSD` and `FV_SOUP` remain the active champions.
 - **Subsea (`VoxHOD-Subsea`):** Center-point detection is a poor representation for close-up underwater debris (`16.7%` recall on Lokrum); frozen.
 

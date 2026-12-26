@@ -94,12 +94,12 @@ def build_teacher() -> tf.keras.Model:
     p = conv_bn(p, 96, 3)                                  # 20
     p = tf.keras.layers.Add()([tf.keras.layers.UpSampling2D()(p), conv_bn(c8, 96, 1)])
     p = conv_bn(p, 96, 3)                                  # 40
-    heat = tf.keras.layers.Conv2D(1, 1, activation="sigmoid", name="heat",
+    heat = tf.keras.layers.Conv2D(1, 1, activation="sigmoid", dtype="float32", name="heat",
                                   bias_initializer=tf.keras.initializers.Constant(-2.19))(p)
     if HEAT_ONLY:
         return tf.keras.Model(image, heat)
-    size = tf.keras.layers.Conv2D(2, 1, name="size")(p)
-    return tf.keras.Model(image, tf.keras.layers.Concatenate(name="detections")([heat, size]))
+    size = tf.keras.layers.Conv2D(2, 1, dtype="float32", name="size")(p)
+    return tf.keras.Model(image, tf.keras.layers.Concatenate(name="detections", dtype="float32")([heat, size]))
 
 
 def build_model() -> tf.keras.Model:
@@ -118,12 +118,12 @@ def build_model() -> tf.keras.Model:
     p = tf.keras.layers.Add()([tf.keras.layers.UpSampling2D()(p), conv_bn(c4, w(64), 1)])
     p = separable(p, w(64))                               # 40
     p = separable(p, w(64)) if os.environ.get("VOX_SEP_HEAD") == "1" else conv_bn(p, w(64), 3)
-    heat = tf.keras.layers.Conv2D(1, 1, activation="sigmoid", name="heat",
+    heat = tf.keras.layers.Conv2D(1, 1, activation="sigmoid", dtype="float32", name="heat",
                                   bias_initializer=tf.keras.initializers.Constant(-2.19))(p)
     if HEAT_ONLY:
         return tf.keras.Model(image, heat)
-    size = tf.keras.layers.Conv2D(2, 1, name="size")(p)
-    return tf.keras.Model(image, tf.keras.layers.Concatenate(name="detections")([heat, size]))
+    size = tf.keras.layers.Conv2D(2, 1, dtype="float32", name="size")(p)
+    return tf.keras.Model(image, tf.keras.layers.Concatenate(name="detections", dtype="float32")([heat, size]))
 
 
 def encode_targets(boxes: np.ndarray, counts: np.ndarray) -> np.ndarray:
@@ -136,7 +136,8 @@ def encode_targets(boxes: np.ndarray, counts: np.ndarray) -> np.ndarray:
     for tile, count in enumerate(counts):
         for x0, y0, x1, y1 in boxes[start:start + count]:
             w, h = max(x1 - x0, 1.0) / STRIDE, max(y1 - y0, 1.0) / STRIDE
-            cx, cy = min(int((x0 + x1) / 2 / STRIDE), GRID - 1), min(int((y0 + y1) / 2 / STRIDE), GRID - 1)
+            cx = max(0, min(int((x0 + x1) / 2 / STRIDE), GRID - 1))
+            cy = max(0, min(int((y0 + y1) / 2 / STRIDE), GRID - 1))
             sigma = max(0.5, min(w, h) / 3)
             gaussian = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * sigma ** 2))
             targets[tile, :, :, 0] = np.maximum(targets[tile, :, :, 0], gaussian)

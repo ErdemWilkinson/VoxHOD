@@ -32,12 +32,16 @@ if os.environ.get("VOX_AMP", "0") == "1":
 
 ISP_AUG = os.environ.get("VOX_ISP_AUG", "1") == "1"
 FG_KD = os.environ.get("VOX_FG_KD", "1") == "1"
+FG_MULT = float(os.environ.get("VOX_FG_MULT", "3.0"))
+NEG_MULT = float(os.environ.get("VOX_NEG_MULT", "1.0"))
 
 
 def load_multi_split(name: str) -> tuple[np.ndarray, np.ndarray]:
     data = dict(np.load(base.DATA / f"{name}.npz"))
     if name == "train" and os.environ.get("VOX_EXTRA_LIST"):
-        for raw_p in os.environ["VOX_EXTRA_LIST"].split(":"):
+        raw_list = os.environ["VOX_EXTRA_LIST"]
+        sep = "," if "," in raw_list else os.pathsep
+        for raw_p in raw_list.split(sep):
             p = Path(raw_p.strip())
             if not p.exists():
                 print(f"WARN: extra train missing: {p}", flush=True)
@@ -65,9 +69,9 @@ def detection_loss_v5(target, output):
     count = tf.maximum(tf.reduce_sum(positive), 1.0)
     tiles = tf.cast(tf.shape(target)[0], tf.float32)
     if base.BALANCED_LOSS:
-        loss = tf.reduce_sum(pos_focal) / count + tf.reduce_sum(neg_focal) / tiles
+        loss = tf.reduce_sum(pos_focal) / count + NEG_MULT * tf.reduce_sum(neg_focal) / tiles
     else:
-        loss = tf.reduce_sum(pos_focal + neg_focal) / count
+        loss = tf.reduce_sum(pos_focal + NEG_MULT * neg_focal) / count
     if output.shape[-1] >= 3:
         size = tf.reduce_sum(mask[..., None] * tf.abs(output[..., 1:3] - target[..., 1:3]))
         loss += 0.1 * size / count
@@ -75,8 +79,7 @@ def detection_loss_v5(target, output):
         t_heat = target[..., 4]
         sq = (output[..., 0] - t_heat) ** 2
         if FG_KD:
-            # 4x focus on human centers & teacher-flagged hard negative rocks (p > 0.05)
-            w_kd = 1.0 + 3.0 * tf.cast((t_heat > 0.05) | (heat > 0.1), tf.float32)
+            w_kd = 1.0 + FG_MULT * tf.cast((t_heat > 0.10) | (heat > 0.1), tf.float32)
             sq = sq * w_kd
         loss += base.KD_WEIGHT * tf.reduce_sum(sq) / tiles
     return loss
